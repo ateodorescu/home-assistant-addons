@@ -68,8 +68,12 @@ COPY /ipmi-server/rootfs/etc/ssl/ipmitool-openssl.cnf /etc/ssl/ipmitool-openssl.
 ENV OPENSSL_CONF=/etc/ssl/ipmitool-openssl.cnf
 
 # 5. Configure Nginx, PHP-FPM (unix socket), and Supervisor
+# Runtime state (pid files, sockets, nginx temp dirs) lives in /tmp so the
+# image also runs as a non-root user (`docker run --user` / compose `user:`).
+COPY /ipmi-server-standalone/nginx-main.conf /etc/nginx/nginx.conf
 COPY /ipmi-server-standalone/nginx.conf /etc/nginx/http.d/default.conf
 COPY /ipmi-server-standalone/php-fpm-zz-docker.conf /usr/local/etc/php-fpm.d/zz-docker.conf
+COPY --chmod=755 /ipmi-server-standalone/php-fpm-start.sh /usr/local/bin/php-fpm-start.sh
 COPY /ipmi-server-standalone/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
 
 # 6. Set up app
@@ -89,8 +93,12 @@ RUN php /usr/bin/composer install \
     rm /usr/bin/composer
 
 # 9. Final permissions
+# var/ (Symfony cache + logs) is world-writable so a non-root uid chosen at
+# run time (`docker run --user`) can still write it; root mode runs PHP as
+# www-data as before.
 RUN mkdir -p /var/www/html/var/cache/prod /var/www/html/var/log && \
-    chown -R www-data:www-data /var/www/html
+    chown -R www-data:www-data /var/www/html && \
+    chmod -R a+rwX /var/www/html/var
 
 EXPOSE 80
 
