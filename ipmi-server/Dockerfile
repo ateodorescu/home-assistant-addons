@@ -23,12 +23,17 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 # disables the lanplus (IPMI v2 / RMCP+) interface entirely.
 # Build before php84-openssl is installed so Alpine OpenSSL headers/libs are
 # not confused by the PHP extension stack during configure/link.
+# musl/OpenSSL are upgraded to whatever the Alpine 3.24 repo currently ships
+# rather than pinned to an exact -rN: Alpine keeps only the latest build of a
+# stable-branch package, so exact pins (3.5.8-r0, 3.5.9-r1, ...) disappear and
+# break the build. The base image's older musl/OpenSSL would otherwise conflict
+# with musl-dev/openssl-dev from build-base.
 # hadolint ignore=DL3003,DL3018
 RUN apk update && \
-    apk add --no-cache \
-        musl=1.2.6-r3 \
-        libcrypto3=3.5.9-r1 \
-        libssl3=3.5.9-r1 \
+    apk add --no-cache --upgrade \
+        musl \
+        libcrypto3 \
+        libssl3 \
         readline \
         ncurses \
         libgcc && \
@@ -37,7 +42,7 @@ RUN apk update && \
         automake \
         autoconf \
         libtool \
-        openssl-dev=3.5.9-r1 \
+        openssl-dev \
         readline-dev \
         ncurses-dev \
         curl \
@@ -68,18 +73,20 @@ RUN apk update && \
     apk del .ipmitool-build && \
     echo "ipmitool lanplus interface OK"
 
+# `~X.Y.Z` pins the upstream version but accepts any Alpine rebuild (-rN),
+# since Alpine drops older -rN builds from the repo.
 # hadolint ignore=DL3018
 RUN apk add --no-cache \
-        nginx=1.30.8-r0 \
-        php84=8.4.28-r0 \
-        php84-fpm=8.4.28-r0 \
-        php84-openssl=8.4.28-r0 \
-        php84-ctype=8.4.28-r0 \
-        php84-session=8.4.28-r0 \
-        php84-tokenizer=8.4.28-r0 \
-        php84-opcache=8.4.28-r0 \
-        php84-iconv=8.4.28-r0 \
-        php84-xml=8.4.28-r0 && \
+        nginx~1.30.8 \
+        php84~8.4.28 \
+        php84-fpm~8.4.28 \
+        php84-openssl~8.4.28 \
+        php84-ctype~8.4.28 \
+        php84-session~8.4.28 \
+        php84-tokenizer~8.4.28 \
+        php84-opcache~8.4.28 \
+        php84-iconv~8.4.28 \
+        php84-xml~8.4.28 && \
     mkdir -p /app/cache /app/var/cache/prod /app/var/log /var/tmp/nginx && \
     chmod -R 777 /app/var/
 
@@ -95,8 +102,8 @@ COPY --from=composer_stage /usr/bin/composer /usr/bin/composer
 # Install app dependencies and clean up
 # hadolint ignore=DL3018
 RUN apk add --no-cache \
-        php84-phar=8.4.28-r0 \
-        php84-mbstring=8.4.28-r0 && \
+        php84-phar~8.4.28 \
+        php84-mbstring~8.4.28 && \
     php84 /usr/bin/composer --working-dir /app install && \
     rm -rf /app/var/cache/* && \
     apk del \

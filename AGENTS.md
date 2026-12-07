@@ -95,7 +95,7 @@ Responses are JSON. The HA integration depends on this shape **and** on the mean
 - Sensor parsing currently uses `sdr list full` (+ optional DCMI power). `extractFromSensorCommand` exists but is unused; do not remove without checking compatibility.
 - Routes live in `config/routes.yaml`; wire new endpoints there and in `IpmiController`.
 - Do not vendor-commit `ipmi-server/rootfs/app/vendor/`.
-- Pin nginx/apk package versions carefully in the add-on `Dockerfile` (HA VM installs have broken on unpinned nginx before).
+- Pin nginx/apk package versions carefully in the add-on `Dockerfile` (HA VM installs have broken on unpinned nginx before). Pin by upstream version with `~X.Y.Z`, not an exact `=X.Y.Z-rN`: Alpine keeps only the latest `-rN` of a stable-branch package, so exact pins vanish and break the build.
 - Standalone image must stay in sync with app changes under `ipmi-server/rootfs/app` (it copies that tree).
 
 ## YAML / yamllint / Prettier
