@@ -991,7 +991,137 @@ class IpmiController
             }
         }
 
+        // Some BMCs (e.g. Intel M50CYP) report PSU input power as sensor type
+        // "Other" (0x0b), which no typed query above returns. Classify those by
+        // unit (Watts → power, …) and skip units no bucket uses (e.g. CFM).
+        // Ids match what `sdr list full` would give, so entities are preserved.
+        // Only count it towards success when it actually produced readings, so
+        // an empty "Other" never turns an otherwise failed poll into success.
+        if ($this->getOtherSensorsByUnit(
+            $cmd,
+            $interface,
+            $sensorData,
+            $states,
+            $statuses,
+            $requestedTypes
+        )) {
+            $anyOk = true;
+        }
+
         return $anyOk;
+    }
+
+    /**
+     * Query `sdr type Other` and store readings whose unit maps to a bucket.
+     *
+     * @param list<string>|null $requestedTypes
+     *
+     * @return bool true when at least one reading was stored
+     */
+    private function getOtherSensorsByUnit(
+        array $cmd,
+        string $interface,
+        array &$sensorData,
+        array &$states,
+        array &$statuses,
+        ?array $requestedTypes = null
+    ): bool {
+        $wanted = false;
+        foreach (self::SDR_TYPE_FALLBACK_MAP as $bucket => $meta) {
+            if ($this->shouldIncludeSensorType($requestedTypes, $bucket)) {
+                $wanted = true;
+                break;
+            }
+        }
+        if (!$wanted) {
+            return false;
+        }
+
+        $ret = $this->runCommand(
+            array_merge($cmd, ['-I', $interface, 'sdr', 'type', 'Other']),
+            true
+        );
+
+        if ($ret === false) {
+            return false;
+        }
+
+        return $this->parseSdrTypeOutputByUnit(
+            $ret,
+            $sensorData,
+            $states,
+            $statuses,
+            $requestedTypes
+        ) > 0;
+    }
+
+    /**
+     * Parse `sdr type` lines, assigning each reading to a bucket by its unit.
+     *
+     * @param list<string>|null $requestedTypes
+     *
+     * @return int number of readings stored
+     */
+    private function parseSdrTypeOutputByUnit(
+        string $output,
+        array &$sensorData,
+        array &$states,
+        array &$statuses,
+        ?array $requestedTypes = null
+    ): int {
+        $stored = 0;
+
+        foreach (explode(PHP_EOL, $output) as $line) {
+            if (trim($line) === '') {
+                continue;
+            }
+
+            $values = array_map('trim', explode('|', $line));
+            $description = $values[0] ?? '';
+            if ($description === '' || count($values) < 3) {
+                continue;
+            }
+
+            $status = $values[2] ?? null;
+            $readingRaw = (string) ($values[4] ?? $values[count($values) - 1]);
+
+            if (!$this->hasUsableSensorReading($readingRaw)) {
+                continue;
+            }
+
+            foreach (self::SDR_TYPE_FALLBACK_MAP as $bucket => $meta) {
+                $unit = $meta['unit'];
+                if (!$this->shouldIncludeSensorType($requestedTypes, $bucket)) {
+                    continue;
+                }
+
+                // Match the unit as a whole trailing word ("132 Watts"), so
+                // e.g. "Volts" never matches inside an unrelated unit name.
+                if (!preg_match('/^(.*\S)\s+' . preg_quote($unit, '/') . '$/', $readingRaw, $m)) {
+                    continue;
+                }
+
+                $value = trim($m[1]);
+                if (!$this->hasUsableSensorReading($value)) {
+                    break;
+                }
+
+                $this->storeSensorReading(
+                    $sensorData,
+                    $states,
+                    $statuses,
+                    $bucket,
+                    $description,
+                    $this->generateId($description),
+                    $value,
+                    is_string($status) ? $status : null
+                );
+                $stored++;
+                break;
+            }
+        }
+
+        return $stored;
     }
 
     /**
