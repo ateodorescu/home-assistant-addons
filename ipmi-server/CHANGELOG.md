@@ -1,3 +1,8 @@
+## 2.7.10
+
+- Fix add-on image build: Alpine 3.24 dropped OpenSSL `3.5.9-r1` (now `3.5.10`), so the exact pin failed with "unable to select packages" and no 2.7.9 add-on images were published. musl/OpenSSL are now upgraded to the current Alpine build, and `nginx`/`php84*` are pinned by upstream version (`~1.30.8`, `~8.4.28`) so Alpine rebuilds (`-rN`) no longer break the build
+- Includes all 2.7.9 changes (Intel PSU power via `sdr type Other` fallback; standalone image runs as non-root)
+
 ## 2.7.9
 
 - Per-type SDR fallback now also queries `sdr type Other` and sorts its readings by unit, so Intel BMCs (e.g. M50CYP) that report PSU input power as sensor type Other keep their power sensors. Units no sensor category uses (e.g. CFM) are skipped, and sensor ids match `sdr list full` so existing entities keep their ids ([home-assistant-ipmi#107](https://github.com/ateodorescu/home-assistant-ipmi/issues/107))
