@@ -1,3 +1,8 @@
+## 2.7.9
+
+- Per-type SDR fallback now also queries `sdr type Other` and sorts its readings by unit, so Intel BMCs (e.g. M50CYP) that report PSU input power as sensor type Other keep their power sensors. Units no sensor category uses (e.g. CFM) are skipped, and sensor ids match `sdr list full` so existing entities keep their ids ([home-assistant-ipmi#107](https://github.com/ateodorescu/home-assistant-ipmi/issues/107))
+- Standalone image: can run as any non-root user (`docker run --user` / Compose `user:`). nginx, PHP-FPM and supervisor runtime state moved to `/tmp`, and nginx/PHP-FPM errors now show in `docker logs`. Running as root behaves as before ([#51](https://github.com/ateodorescu/home-assistant-addons/issues/51))
+
 ## 2.7.8
 
 - Standalone image: turn off the nginx access log so request URLs (which may carry `password` / `kg_key` query params from older clients) are never written to disk. The add-on already had access logs off ([home-assistant-ipmi#90](https://github.com/ateodorescu/home-assistant-ipmi/issues/90))
